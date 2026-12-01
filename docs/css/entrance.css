@@ -1,0 +1,118 @@
+/*
+ * 玄関ホールの扉（トップページの入館演出）
+ * js/entrance.js が扉の要素を作り、このCSSで見た目と動きを付ける。
+ * JavaScriptが動かない環境では扉そのものが作られないので、普段どおりのページが表示される。
+ */
+.entrance { font-family: 'Noto Serif JP', 'Hiragino Mincho ProN', 'Yu Mincho', serif; }
+html.entrance-lock, html.entrance-lock body { overflow: hidden; }
+
+.entrance { position: fixed; inset: 0; z-index: 2000; overflow: hidden; background: #0d0a09; cursor: default; transition: opacity .35s ease; will-change: transform; }
+.entrance:focus { outline: none; }
+.entrance.is-gone { opacity: 0; pointer-events: none; }
+.entrance canvas { position: absolute; display: block; }
+.layer-bg { inset: 0; width: 100%; height: 100%; }
+.layer-deco { inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+.doorway { position: absolute; overflow: hidden; perspective: 1500px; }
+.doorway::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; z-index: 3;
+  box-shadow: inset 0 10px 14px rgb(0 0 0 / 55%), inset 6px 0 10px rgb(0 0 0 / 35%), inset -6px 0 10px rgb(0 0 0 / 35%); }
+.doorway-light {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 70% 60% at 50% 62%, #ffffff 0%, #fdfcf9 30%, #efede7 64%, #c2beb5 100%);
+  opacity: 0; transition: opacity .7s ease .1s;
+}
+.entrance.is-opening .doorway-light { opacity: 1; }
+.door3d { position: absolute; inset: 0; width: 100%; height: 100%; }
+.doorway { cursor: pointer; }
+/* 合わせ目からもれる光（扉が開くことを示す） */
+.seam-glow { position: absolute; top: 4%; bottom: 0; left: 50%; width: 7%; translate: -50% 0; z-index: 2; pointer-events: none; mix-blend-mode: screen;
+  background: linear-gradient(90deg, transparent, rgb(255 248 230 / 35%) 38%, rgb(255 255 252 / 100%) 50%, rgb(255 248 230 / 35%) 62%, transparent);
+  filter: blur(1.5px); animation: seam 2.4s ease-in-out infinite; transition: opacity .3s; }
+@keyframes seam { 0%, 100% { opacity: .35; } 50% { opacity: .9; } }
+.doorway:hover .seam-glow, .doorway.is-hint .seam-glow { animation: none; opacity: 1; }
+.entrance.is-opening .seam-glow { opacity: 0; animation: none; }
+/* ノッカーのあたりに広がる波紋（ここに触れる、の合図） */
+.tap-ring { position: absolute; left: 50%; top: 53%; width: 34%; aspect-ratio: 1; translate: -50% -50%; z-index: 3; pointer-events: none;
+  border-radius: 50%; border: 2px solid rgb(243 223 182 / 85%); box-shadow: 0 0 12px rgb(255 220 160 / 50%); opacity: 0; animation: ring 2.4s ease-out infinite; }
+.tap-ring + .tap-ring { animation-delay: 1.2s; }
+@keyframes ring { 0% { opacity: 0; scale: .35; } 15% { opacity: .9; } 100% { opacity: 0; scale: 1.25; } }
+.doorway:hover .tap-ring, .entrance.is-opening .tap-ring { animation: none; opacity: 0; }
+/* 扉以外を押したとき：案内の札が軽く揺れる */
+.entrance-guide.is-nudge { animation: nudge .5s ease; }
+@keyframes nudge { 0%, 100% { translate: -50% 0; } 25% { translate: calc(-50% - 8px) 0; } 50% { translate: calc(-50% + 8px) 0; } 75% { translate: calc(-50% - 4px) 0; } }
+@media (prefers-reduced-motion: reduce) { .seam-glow, .tap-ring { animation: none; } .tap-ring { display: none; } }
+.doorway-haze { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; mix-blend-mode: screen;
+  background: radial-gradient(ellipse 46% 58% at 50% 55%, rgb(255 255 255 / 100%) 0%, rgb(255 255 253 / 85%) 40%, rgb(255 253 248 / 35%) 70%, rgb(255 253 248 / 0%) 100%);
+  filter: blur(6px); }
+.has3d .leaf { display: none; }
+.leaf { position: absolute; top: 0; height: 100%; transform-style: preserve-3d; transition: transform 1.7s cubic-bezier(.55,0,.3,1); }
+.leaf canvas { width: 100%; height: 100%; }
+.leaf--left { left: 0; transform-origin: left center; }
+.leaf--right { right: 0; transform-origin: right center; }
+.leaf-shade { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity 1.7s ease; pointer-events: none; }
+.leaf-edge { position: absolute; top: 0; bottom: 0; width: 22px; background: linear-gradient(90deg, #2a170d, #4a2c1a, #2a170d); }
+.leaf--left .leaf-edge { right: 0; transform-origin: right center; transform: rotateY(-90deg); }
+.leaf--right .leaf-edge { left: 0; transform-origin: left center; transform: rotateY(90deg); }
+.entrance.is-opening .leaf--left { transform: rotateY(-98deg); }
+.entrance.is-opening .leaf--right { transform: rotateY(98deg); }
+.entrance.is-opening .leaf-shade { opacity: .55; }
+
+/* 床にこぼれる光 */
+/* 開口部からあふれて周りの石を照らす光（境界をやわらげる） */
+.door-glow { position: absolute; pointer-events: none; opacity: 0; mix-blend-mode: screen;
+  background: radial-gradient(ellipse 50% 50% at 50% 55%, rgb(255 253 248 / 60%) 0%, rgb(255 253 248 / 26%) 45%, rgb(255 253 248 / 0%) 78%); }
+.floor-light { position: absolute; pointer-events: none; opacity: 0; transition: opacity .8s ease .15s; mix-blend-mode: screen; }
+.floor-beam {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgb(255 253 248 / 50%) 0%, rgb(255 253 248 / 28%) 35%, rgb(255 253 248 / 0%) 100%);
+  clip-path: polygon(26% 0, 74% 0, 96% 100%, 4% 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 30%, #000 70%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0%, #000 30%, #000 70%, transparent 100%);
+}
+.entrance.is-opening .floor-light { opacity: 1; }
+
+.bird { position: absolute; pointer-events: none; transform-origin: 50% 92%; }
+.bird-inner { position: relative; transform-origin: 50% 96%; }
+.bird-inner canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.b-head { transform-origin: 56% 37%; }
+.b-tail { transform-origin: 35% 75%; }
+/* ろうそくの炎（揺らす） */
+.candle { position: absolute; pointer-events: none; transform-origin: 50% 100%; }
+.candle-flame { position: absolute; left: 50%; bottom: 0; width: 100%; height: 100%; translate: -50% 0; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: radial-gradient(ellipse 50% 60% at 50% 72%, #fff 0%, #fff1c2 25%, #ffb347 55%, rgb(255 120 40 / 0%) 75%);
+  animation: flicker var(--d, 1.3s) ease-in-out infinite alternate; transform-origin: 50% 100%; }
+.candle-halo { position: absolute; left: 50%; top: 40%; width: 900%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 190 110 / 35%), transparent 60%); mix-blend-mode: screen; animation: halo var(--d, 1.3s) ease-in-out infinite alternate; }
+@keyframes flicker { 0% { transform: scale(1, 1) skewX(0); } 30% { transform: scale(.92, 1.08) skewX(3deg); } 60% { transform: scale(1.05, .94) skewX(-2deg); } 100% { transform: scale(.96, 1.04) skewX(1deg); } }
+@keyframes halo { 0% { opacity: .85; } 50% { opacity: 1; } 100% { opacity: .75; } }
+@media (prefers-reduced-motion: reduce) { .candle-flame, .candle-halo { animation: none; } }
+
+.entrance-veil { position: absolute; inset: 0; background: radial-gradient(circle at 50% 60%, #ffffff, #f8f7f4 55%, #e6e4df); opacity: 0; pointer-events: none; }
+
+
+.entrance-guide {
+  position: absolute; left: 50%; translate: -50% 0; z-index: 5; margin: 0; pointer-events: none;
+  bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  width: max-content; max-width: calc(100% - 32px); text-align: center;
+  padding: 10px 26px; border-radius: 999px;
+  background: rgb(18 12 8 / 72%); border: 1px solid rgb(226 196 140 / 75%);
+  box-shadow: 0 0 0 4px rgb(18 12 8 / 35%), 0 0 24px rgb(255 214 150 / 25%);
+  color: #f3dfb6; font-size: clamp(.95rem, 2.6vw, 1.1rem); letter-spacing: .14em; text-shadow: 0 1px 4px #000;
+  animation: guide 2.4s ease-in-out infinite; transition: opacity .4s;
+}
+.entrance.is-opening .entrance-guide { opacity: 0; animation: none; }
+@keyframes guide { 0%, 100% { opacity: .78; box-shadow: 0 0 0 4px rgb(18 12 8 / 35%), 0 0 16px rgb(255 214 150 / 15%); } 50% { opacity: 1; box-shadow: 0 0 0 4px rgb(18 12 8 / 35%), 0 0 30px rgb(255 214 150 / 45%); } }
+.entrance-skip {
+  position: absolute; z-index: 5; font: inherit; font-size: 14px; letter-spacing: .08em; cursor: pointer;
+  left: max(16px, env(safe-area-inset-left, 0px)); top: calc(16px + env(safe-area-inset-top, 0px));
+  padding: 9px 18px; border-radius: 6px; color: #f3dfb6; background: rgb(18 12 8 / 78%);
+  border: 1px solid rgb(226 196 140 / 80%); box-shadow: 0 2px 10px rgb(0 0 0 / 50%);
+  transition: background .2s, color .2s;
+}
+.entrance-skip::after { content: " →"; }
+.entrance-skip:hover { background: #e2c48c; color: #1b1208; }
+.entrance-skip:focus-visible { outline: 2px solid #f3dfb6; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .entrance-guide { animation: none; }
+  .leaf, .entrance { transition: opacity .5s; }
+  .entrance.is-opening .leaf--left, .entrance.is-opening .leaf--right { transform: none; }
+}
