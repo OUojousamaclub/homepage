@@ -1221,15 +1221,29 @@ addEventListener("keydown", (e) => {
    （URL の末尾に ?entrance を付けると、毎回表示する）
 ============================================================ */
 const STORAGE_KEY = "ojousama-entrance-opened";
-const forceShow = new URLSearchParams(location.search).has("entrance");
+const params = new URLSearchParams(location.search);
+const forceShow = params.has("entrance");
 let alreadyOpened = false;
 try { alreadyOpened = sessionStorage.getItem(STORAGE_KEY) === "1"; } catch (e) { /* 使えない環境では毎回表示 */ }
-if (!alreadyOpened || forceShow) {
+
+/* 回線の状態を見て、演出をどこまで出すか決める
+   ・回線がかなり遅い（2G 相当以下）     → 扉の演出を出さず、すぐトップページを表示
+   ・データセーバーがオン、または 3G 相当 → 3D のライブラリを読み込まず、平面の扉で開く
+   回線の状態は Android の Chrome などでしか分からない。分からない端末（iPhone など）では、通常どおり表示する。
+   確認用：URL に ?net=slow を付けると「かなり遅い」、?net=lite を付けると「データセーバー」と同じ動きになる */
+const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+const type = conn && conn.effectiveType;
+const verySlow = params.get("net") === "slow" || type === "slow-2g" || type === "2g";
+const lite = params.get("net") === "lite" || (conn && conn.saveData) || type === "3g";
+
+if ((!alreadyOpened || forceShow) && !verySlow) {
   showEntrance();
-  // 扉の3D描画用のライブラリは後から読み込み、届いたら扉を3Dに差し替える
-  const three = document.createElement("script");
-  three.src = "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js";
-  three.onload = () => { if (current && !current.opened && current.make3d) current.make3d(); };
-  document.head.append(three);
+  if (!lite) {
+    // 扉の3D描画用のライブラリは後から読み込み、届いたら扉を3Dに差し替える
+    const three = document.createElement("script");
+    three.src = "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js";
+    three.onload = () => { if (current && !current.opened && current.make3d) current.make3d(); };
+    document.head.append(three);
+  }
 }
 })();
